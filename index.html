@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gestion Stock Bâtiment</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState } = React;
+
+    const CATEGORIES = [
+      'Maçonnerie', 'Plomberie', 'Électricité', 'Peinture', 
+      'Isolation', 'Menuiserie', 'Outillage', 'EPI'
+    ];
+
+    const UNITES = ['Sac', 'm²', 'm³', 'ml', 'u', 'kg', 'L'];
+    const TYPES_MOUVEMENT = ['Entrée', 'Sortie'];
+    const MOTIFS = ['Achat', 'Vente', 'Retour chantier', 'Casse', 'Perte', 'Inventaire', 'Transfert'];
+    const STATUTS_COMMANDE = ['En attente', 'Reçue', 'Partielle', 'Annulée'];
+
+    // Icônes simplifiées
+    const Package = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>;
+    const FileText = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>;
+    const BarChart3 = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="20" x2="12" y2="10"></line><line x1="18" y1="20" x2="18" y2="4"></line><line x1="6" y1="20" x2="6" y2="16"></line></svg>;
+    const ShoppingCart = () => <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>;
+    const Plus = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>;
+    const Trash2 = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>;
+    const Download = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>;
+
+    function GestionStockBatiment() {
+      const [activeTab, setActiveTab] = useState('produits');
+      const [produits, setProduits] = useState([]);
+      const [mouvements, setMouvements] = useState([]);
+      const [commandes, setCommandes] = useState([]);
+      
+      const [newProduit, setNewProduit] = useState({
+        ref: '', designation: '', categorie: 'Maçonnerie', unite: 'u',
+        fournisseur: '', prixAchat: '', prixVente: '', stockMin: '', stockMax: '', emplacement: ''
+      });
+      
+      const [newMouvement, setNewMouvement] = useState({
+        date: new Date().toISOString().split('T')[0],
+        refProduit: '', type: 'Entrée', quantite: '', motif: 'Achat', numBon: '', operateur: '', obs: ''
+      });
+      
+      const [newCommande, setNewCommande] = useState({
+        numCommande: '', dateCommande: new Date().toISOString().split('T')[0],
+        fournisseur: '', refProduit: '', qteCommandee: '', dateLivraison: '', statut: 'En attente', qteRecue: ''
+      });
+
+      const ajouterProduit = () => {
+        if (!newProduit.ref || !newProduit.designation) {
+          alert('Référence et désignation obligatoires');
+          return;
+        }
+        setProduits([...produits, { ...newProduit, id: Date.now() }]);
+        setNewProduit({
+          ref: '', designation: '', categorie: 'Maçonnerie', unite: 'u',
+          fournisseur: '', prixAchat: '', prixVente: '', stockMin: '', stockMax: '', emplacement: ''
+        });
+      };
+
+      const ajouterMouvement = () => {
+        if (!newMouvement.refProduit || !newMouvement.quantite) {
+          alert('Référence produit et quantité obligatoires');
+          return;
+        }
+        setMouvements([...mouvements, { ...newMouvement, id: Date.now() }]);
+        setNewMouvement({
+          date: new Date().toISOString().split('T')[0],
+          refProduit: '', type: 'Entrée', quantite: '', motif: 'Achat', numBon: '', operateur: '', obs: ''
+        });
+      };
+
+      const ajouterCommande = () => {
+        if (!newCommande.refProduit || !newCommande.qteCommandee) {
+          alert('Référence produit et quantité obligatoires');
+          return;
+        }
+        setCommandes([...commandes, { ...newCommande, id: Date.now() }]);
+        setNewCommande({
+          numCommande: '', dateCommande: new Date().toISOString().split('T')[0],
+          fournisseur: '', refProduit: '', qteCommandee: '', dateLivraison: '', statut: 'En attente', qteRecue: ''
+        });
+      };
+
+      const calculerStock = (refProduit) => {
+        const entrees = mouvements
+          .filter(m => m.refProduit === refProduit && m.type === 'Entrée')
+          .reduce((sum, m) => sum + parseFloat(m.quantite || 0), 0);
+        const sorties = mouvements
+          .filter(m => m.refProduit === refProduit && m.type === 'Sortie')
+          .reduce((sum, m) => sum + parseFloat(m.quantite || 0), 0);
+        return entrees - sorties;
+      };
+
+      const getStatutStock = (stock, stockMin) => {
+        const min = parseFloat(stockMin || 0);
+        if (stock <= min) return { label: '🔴 CRITIQUE', color: 'bg-red-100 text-red-800' };
+        if (stock < min * 1.2) return { label: '⚠️ BAS', color: 'bg-orange-100 text-orange-800' };
+        return { label: '✅ OK', color: 'bg-green-100 text-green-800' };
+      };
+
+      const exporterCSV = (data, filename) => {
+        if (data.length === 0) {
+          alert('Aucune donnée à exporter');
+          return;
+        }
+        const headers = Object.keys(data[0]).join(',');
+        const rows = data.map(row => Object.values(row).join(',')).join('\n');
+        const csv = headers + '\n' + rows;
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filename}_${Date.now()}.csv`;
+        a.click();
+      };
+
+      return (
+        <div className="min-h-screen bg-gray-50 p-4">
+          <div className="max-w-7xl mx-auto">
+            <div className="bg-white rounded-lg shadow-md p-6 mb-6">
+              <h1 className="text-3xl font-bold text-gray-800">📦 Gestion de Stock - Bâtiment</h1>
+              <p className="text-gray-600 mt-2">Système complet de suivi des stocks</p>
+            </div>
+
+            <div className="bg-white rounded-lg shadow-md mb-6">
+              <div className="flex border-b overflow-x-auto">
+                <button
+                  onClick={() => setActiveTab('produits')}
+                  className={`px-6 py-3 font-medium flex items-center gap-2 whitespace-nowrap ${
+                    activeTab === 'produits' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600'
+                  }`}
+                >
+                  <Package /> Base Produits
+                </button>
+                <button
+                  onClick={() => setActiveTab('mouvements')}
+                  className={`px-6 py-3 font-medium flex items-center gap-2 whitespace-nowrap ${
+                    activeTab === 'mouvements' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600'
+                  }`}
+                >
+                  <FileText /> Journal
+                </button>
+                <button
+                  onClick={() => setActiveTab('etat')}
+                  className={`px-6 py-3 font-medium flex items-center gap-2 whitespace-nowrap ${
+                    activeTab === 'etat' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600'
+                  }`}
+                >
+                  <BarChart3 /> État Stocks
+                </button>
+                <button
+                  onClick={() => setActiveTab('commandes')}
+                  className={`px-6 py-3 font-medium flex items-center gap-2 whitespace-nowrap ${
+                    activeTab === 'commandes' ? 'border-b-2 border-blue-600 text-blue-600' : 'text-gray-600'
+                  }`}
+                >
+                  <ShoppingCart /> Commandes
+                </button>
+              </div>
+            </div>
+
+            {activeTab === 'produits' && (
+              <div className="bg-white rounded-lg shadow-md p-6">
+                <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+                  <h2 className="text-xl font-bold text-gray-800">Base Produits</h2>
+                  <button
+                    onClick={() => exporterCSV(produits, 'base_produits')}
+                    className="bg-green-600 text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-green-700"
+                  >
+                    <Download /> Exporter CSV
+                  </button>
+                </div>
+
+                <div className="bg-blue-50 p-4 rounded-lg mb-6">
+                  <h3 className="font-semibold mb-3">Ajouter un produit</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                    <input type="text" placeholder="Référence *" value={newProduit.ref} onChange={(e) => setNewProduit({...newProduit, ref: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="text" placeholder="Désignation *" value={newProduit.designation} onChange={(e) => setNewProduit({...newProduit, designation: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <select value={newProduit.categorie} onChange={(e) => setNewProduit({...newProduit, categorie: e.target.value})} className="px-3 py-2 border rounded-md">
+                      {CATEGORIES.map(c => <option key={c}>{c}</option>)}
+                    </select>
+                    <select value={newProduit.unite} onChange={(e) => setNewProduit({...newProduit, unite: e.target.value})} className="px-3 py-2 border rounded-md">
+                      {UNITES.map(u => <option key={u}>{u}</option>)}
+                    </select>
+                    <input type="text" placeholder="Fournisseur" value={newProduit.fournisseur} onChange={(e) => setNewProduit({...newProduit, fournisseur: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="number" placeholder="Prix achat HT" value={newProduit.prixAchat} onChange={(e) => setNewProduit({...newProduit, prixAchat: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="number" placeholder="Prix vente HT" value={newProduit.prixVente} onChange={(e) => setNewProduit({...newProduit, prixVente: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="number" placeholder="Stock min" value={newProduit.stockMin} onChange={(e) => setNewProduit({...newProduit, stockMin: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="number" placeholder="Stock max" value={newProduit.stockMax} onChange={(e) => setNewProduit({...newProduit, stockMax: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="text" placeholder="Emplacement" value={newProduit.emplacement} onChange={(e) => setNewProduit({...newProduit, emplacement: e.target.value})} className="px-3 py-2 border rounded-md" />
+                  </div>
+                  <button onClick={ajouterProduit} className="mt-3 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2">
+                    <Plus /> Ajouter
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-100">
+                        <th className="border p-2 text-left">Ref</th>
+                        <th className="border p-2 text-left">Désignation</th>
+                        <th className="border p-2 text-left">Catégorie</th>
+                        <th className="border p-2">Unité</th>
+                        <th className="border p-2 text-left">Fournisseur</th>
+                        <th className="border p-2 text-right">P. Achat</th>
+                        <th className="border p-2 text-right">P. Vente</th>
+                        <th className="border p-2">Min</th>
+                        <th className="border p-2">Max</th>
+                        <th className="border p-2 text-left">Emplacement</th>
+                        <th className="border p-2">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {produits.map((p) => (
+                        <tr key={p.id} className="hover:bg-gray-50">
+                          <td className="border p-2 font-medium">{p.ref}</td>
+                          <td className="border p-2">{p.designation}</td>
+                          <td className="border p-2">{p.categorie}</td>
+                          <td className="border p-2 text-center">{p.unite}</td>
+                          <td className="border p-2">{p.fournisseur}</td>
+                          <td className="border p-2 text-right">{p.prixAchat}€</td>
+                          <td className="border p-2 text-right">{p.prixVente}€</td>
+                          <td className="border p-2 text-center">{p.stockMin}</td>
+                          <td className="border p-2 text-center">{p.stockMax}</td>
+                          <td className="border p-2">{p.emplacement}</td>
+                          <td className="border p-2 text-center">
+                            <button onClick={() => setProduits(produits.filter(pr => pr.id !== p.id))} className="text-red-600 hover:text-red-800">
+                              <Trash2 />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {produits.length === 0 && <p className="text-center text-gray-500 py-8">Aucun produit enregistré</p>}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'mouvements' && (
+              <div className="bg-white rounded-lg shadow-md p-6">
+                <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+                  <h2 className="text-xl font-bold text-gray-800">Journal de Stock</h2>
+                  <button onClick={() => exporterCSV(mouvements, 'journal_stock')} className="bg-green-600 text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-green-700">
+                    <Download /> Exporter CSV
+                  </button>
+                </div>
+
+                <div className="bg-blue-50 p-4 rounded-lg mb-6">
+                  <h3 className="font-semibold mb-3">Enregistrer un mouvement</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
+                    <input type="date" value={newMouvement.date} onChange={(e) => setNewMouvement({...newMouvement, date: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <select value={newMouvement.refProduit} onChange={(e) => setNewMouvement({...newMouvement, refProduit: e.target.value})} className="px-3 py-2 border rounded-md">
+                      <option value="">Produit *</option>
+                      {produits.map(p => <option key={p.id} value={p.ref}>{p.ref} - {p.designation}</option>)}
+                    </select>
+                    <select value={newMouvement.type} onChange={(e) => setNewMouvement({...newMouvement, type: e.target.value})} className="px-3 py-2 border rounded-md">
+                      {TYPES_MOUVEMENT.map(t => <option key={t}>{t}</option>)}
+                    </select>
+                    <input type="number" placeholder="Quantité *" value={newMouvement.quantite} onChange={(e) => setNewMouvement({...newMouvement, quantite: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <select value={newMouvement.motif} onChange={(e) => setNewMouvement({...newMouvement, motif: e.target.value})} className="px-3 py-2 border rounded-md">
+                      {MOTIFS.map(m => <option key={m}>{m}</option>)}
+                    </select>
+                    <input type="text" placeholder="N° bon" value={newMouvement.numBon} onChange={(e) => setNewMouvement({...newMouvement, numBon: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="text" placeholder="Opérateur" value={newMouvement.operateur} onChange={(e) => setNewMouvement({...newMouvement, operateur: e.target.value})} className="px-3 py-2 border rounded-md" />
+                    <input type="text" placeholder="Observations" value={newMouvement.obs} onChange={(e) => setNewMouvement({...newMouvement, obs: e.target.value})} className="px-3 py-2 border rounded-md" />
+                  </div>
+                  <button onClick={ajouterMouvement} className="mt-3 bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 flex items-center gap-2">
+                    <Plus /> Enregistrer
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-100">
+                        <th className="border p-2">Date</th>
+                        <th className="border p-2 text-left">Ref</th>
+                        <th className="border p-2">Type</th>
+                        <th className="border p-2 text-right">Qté</th>
+                        <th className="border p-2">Motif</th>
+                        <th className="border p-2">N° Bon</th>
+                        <th className="border p-2">Opérateur</th>
+                        <th className="border p-2">Obs</th>
+                        <th className="border p-2">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {mouvements.slice().reverse().map((m) => (
+                        <tr key={m.id} className={m.type === 'Entrée' ? 'bg-green-50' : 'bg-red-50'}>
+                          <td className="border p-2">{m.date}</td>
+                          <td className="border p-2 font-medium">{m.refProduit}</td>
+                          <td className="border p-2 text-center">{m.type}</td>
+                          <td className="border p-2 text-right font-semibold">{m.quantite}</td>
+                          <td className="border p-2">{m.motif}</td>
+                          <td className="border p-2">{m.numBon}</td>
+                          <td className="border p-2">{m.operateur}</td>
+                          <td className="border p-2">{m.obs}</td>
+                          <td className="border p-2 text-center">
+                            <button onClick={() => setMouvements(mouvements.filter(mv => mv.id !== m.id))} className="text-red-600 hover:text-red-800">
+                              <Trash2 />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {mouvements.length === 0 && <p className="text-center text-gray-500 py-8">Aucun mouvement</p>}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'etat' && (
+              <div className="bg-white rounded-lg shadow-md p-6">
+                <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+                  <h2 className="text-xl font-bold text-gray-800">État des Stocks</h2>
+                  <button onClick={() => {
+                    const etat = produits.map(p => ({
+                      ref: p.ref,
+                      designation: p.designation,
+                      stockActuel: calculerStock(p.ref),
+                      stockMin: p.stockMin,
+                      valeur: calculerStock(p.ref) * parseFloat(p.prixAchat || 0)
+                    }));
+                    exporterCSV(etat, 'etat_stocks');
+                  }} className="bg-green-600 text-white px-4 py-2 rounded-md flex items-center gap-2 hover:bg-green-700">
+                    <Download /> Exporter CSV
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-gray-100">
+                        <th className="border p-2 text-left">Ref</th>
+                        <th className="border p-2 text-left">Désignation</th>
+                        <th className="border p-2">Catégorie</th>
+                        <th className="border p-2 text-right">Stock</th>
+                        <th className="border p-2">Min</th>
+                        <th className="border p-2">Max</th>
+                        <th className="border p-2">Statut</th>
+                        <th className="border p-2 text-right">À Cmd</th>
+                        <th className="border p-2 text-right">Valeur</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {produits.map((p) => {
+                        const stock = calculerStock(p.ref);
+                        const statut = getStatutStock(stock, p.stockMin);
+                        const qteCmd = stock < parseFloat(p.stockMin || 0) ? parseFloat(p.stockMax || 0) - stock : 0;
+                        const valeur = stock * parseFloat(p.prixAchat || 0);
+                        
+                        return (
+                          <tr key={p.id} className={statut.color}>
+                            <td className="border p-2 font-medium">{p.ref}</td>
+                            <td className="border p-2">{p.designation}</td>
+                            <td className="border p-2 text-center">{p.categorie}</td>
+                            <td className="border p-2 text-right text-xl font-bold">{stock}</td>
+                            <td className="border p-2 text-center">{p.stockMin}</td>
+                            <td className="border p-2 text-center">{p.stockMax}</td>
+                            <td className="border p-2 text-center font-semibold">{statut.label}</td>
+                            <td className="border p-2 text-right font-semibold">{qteCmd > 0 ? qteCmd.toFixed(0) : '-'}</td>
+                            <td className="border p-2 text-right">{valeur.toFixed(2)}€</td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="bg-blue-100 font-bold">
+                        <td colSpan="8" className="border p-2 text-right">VALEUR TOTALE:</td>
+                        <td className="border p-2 text-right text-lg">
+                          {produits.reduce((sum, p) => sum + calculerStock(p.ref) * parseFloat(p.prixAchat || 0), 0).toFixed(2)}€
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                  {produits.length === 0 && <p className="text-center text-gray-500 py-8">Aucun produit</p>}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'commandes' && (
+              <div className="bg-white rounded-lg shadow-md p-6">
+                <div className="flex justify-between items-center mb-4 flex-wrap gap-2">
+                  <h2 className="text-xl font-bold text-gray-800">Commandes Fournisseurs</h2>
+                  <button onClick={() => exporterCSV
